@@ -65,8 +65,8 @@ async function start() {
         </div>
       </section>
       <div id="subnav"></div>
-      <div id="metrics" class="metrics"></div>
       <div class="controls-line"><div id="chips" class="active-filters" aria-live="polite"></div>
+        <div id="metrics" class="origin-header"></div>
         <button type="button" class="mobile-filters quiet" data-act="show-filters" aria-controls="filters">展开筛选器</button></div>
       <div class="workspace">
         <aside id="filters" class="filters panel" aria-label="筛选器"></aside>
@@ -123,9 +123,8 @@ function render(restoreSelector = "") {
   document.querySelector("#page-heading").innerHTML = `<h1>${title}</h1><p>${subtitle}</p>`;
   document.querySelector("#subnav").innerHTML = inLibrary ? choices(libraryTabs,"tab",state.tab) : "";
   const metrics = document.querySelector("#metrics");
-  metrics.className = "origin-header";
   metrics.hidden = state.tab !== "map";
-  metrics.innerHTML = state.tab === "map" ? coverage(filtered, mapped, meta.scopes, total) : "";
+  metrics.innerHTML = state.tab === "map" ? coverage(filtered, mapped, total) : "";
   document.querySelector(".search-wrap").hidden = state.tab === "quality";
   const tokens = Object.entries(state.filters).map(([key, value]) => {
     const display = key === "coord" ? records.find((r) => r.coord === value)?.place : value;
@@ -394,16 +393,6 @@ const acts = {
   "show-filters"() {
     state.filtersOpen = !state.filtersOpen;
     render(".mobile-filters");
-  },
-  "compare-scope"() {
-    state.pair = pairPreset("scope", meta.scopes);
-    state.pairPreset = "scope";
-    state.extraOpen.config = false;
-    state.pairPlace = "";
-    state.pairDisplay = "count";
-    state.pairSample = "spatial";
-    navigate("compare");
-    focusPair(null);
   },
   "see-changes"() {
     const chart = document.querySelector("#city-changes");

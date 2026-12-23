@@ -12,7 +12,7 @@ const legend = groups => `<div class="origin-key">${groups.map(([name,rows,color
   `<button type="button" data-act="inspect" data-value="${attr(rows.map(r=>r.id).join(","))}" ${rows.length ? "" : "disabled"}>
     <i style="background:${color}"></i>${escape(name)} <b>${rows.length}</b></button>`).join("")}</div>`;
 
-export function coverage(filtered, mapped, scopes, total = filtered.length) {
+export function coverage(filtered, mapped, total = filtered.length) {
   if (!filtered.length) return `<div class="origin-empty">没有匹配的记录。${btn("重置筛选", "reset", "", "quiet")}</div>`;
   const ids = new Set(mapped.map(r=>r.id));
   const located = filtered.filter(r=>r.point);
@@ -21,23 +21,13 @@ export function coverage(filtered, mapped, scopes, total = filtered.length) {
     split("已定位，未选用",located.filter(r=>!ids.has(r.id)),"var(--teal)"),
     split("未定位",filtered.filter(r=>!r.point),"#d4ccbc")
   ];
-  const candidates = located.filter(r=>r.scope!==scopes[0]);
-  const [city,added] = chartGroups(candidates,"city")[0] || ["",[]];
-  const all = located.filter(r=>r.city===city);
-  const parts = scopes.map(name => split(name,all.filter(r=>r.scope===name),colour("scope",name)));
-  return `<section class="origin-read panel" aria-label="地图覆盖与来源线索">
-    <div class="origin-main">
-      <div class="origin-line"><h2>${filtered.length===total ? "研究样本" : "筛选结果"} ${filtered.length} 项</h2>
-      <span>已定位 ${located.length} 项 · ${pct(located.length,filtered.length)}</span></div>
-      ${bar(groups)}${legend(groups)}
+  return `<section class="origin-read" aria-label="地图样本覆盖">
+    <div class="origin-line">
+      <h2>${filtered.length===total ? "研究样本" : "筛选结果"} ${filtered.length} 项</h2>
+      <span>已定位 ${located.length} 项 · ${pct(located.length,filtered.length)}</span>
     </div>
-    <div class="origin-story">${added.length ? `
-      <div class="origin-line"><h2>${escape(city)}为何从 ${parts[0][1].length} 项增至 ${all.length} 项？</h2>
-        <button type="button" class="story-link" data-act="compare-scope">看新增记录 →</button></div>
-      <p>仅看原立地与纳入全部代用地点的对照</p>
-      ${legend(parts.filter(p=>p[1].length))}` :
-      `<h2>当前样本没有可补充的代用地点</h2><p>${located.length ? "已定位记录均采用原立地。" : "现有资料不足以把这些记录标在地图上。"}${btn("查看档案","tab","catalogue","text-action")}</p>`}
-    </div></section>`;
+    ${bar(groups)}${legend(groups)}
+  </section>`;
 }
 
 export function addedEvidence(changes, chosen, scopes) {

@@ -10,13 +10,15 @@ for(const city of new Set(["","无结果",...records.map(r=>r.city)])){
  state.scope=scopes.filter((s,i)=>mask&(1<<i));
  if(city)state.filters.city=city;
  const {filtered,mapped}=derive(records,state);
- const html=coverage(filtered,mapped,scopes);
+ const html=coverage(filtered,mapped,records.length);
  const ids=[...html.matchAll(/data-value="([^"]*)"/g)].map(m=>m[1].split(',').filter(Boolean));
- assert.deepEqual(ids.slice(0,3).flat().sort(),filtered.map(r=>r.id).sort());
+ assert.deepEqual(ids.flat().sort(),filtered.map(r=>r.id).sort());
  assert.deepEqual(ids[0]||[],mapped.map(r=>r.id));
  if(!city && mask===1){
- assert.deepEqual(ids.map(x=>x.length),[59,93,342,2,25,16]);
- assert.match(html,/洛阳市为何从 2 项增至 43 项/);
+ assert.deepEqual(ids.map(x=>x.length),[59,93,342]);
+ assert.match(html,/研究样本 494 项/);
+ assert.match(html,/已定位 152 项 · 30\.8%/);
+ assert.doesNotMatch(html,/origin-story|compare-scope/);
  }
  checks++;
  }}
