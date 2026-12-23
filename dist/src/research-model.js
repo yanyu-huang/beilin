@@ -25,25 +25,6 @@ export function chartGroups(rows, field) {
   return group(rows, valuesFor[field]).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "zh-CN"));
 }
 
-export function pairPreset(name, scopes) {
-  const all = [...scopes];
-  const choices = {
-    scope: [{ scopes: [all[0]] }, { scopes: all }],
-    era: [{ periods: ["南北朝", "隋"] }, { periods: ["唐", "清"] }],
-    category: [{ category: "碑刻／其他文字石刻" }, { category: "墓志／圹志" }],
-    case: [{ city: "洛阳市", category: "墓志／圹志", periods: ["南北朝", "隋"] },
-      { city: "西安市", category: "碑刻／其他文字石刻", periods: ["唐", "清"] }],
-  };
-  return choices[name].map((entry) => ({ city: "", category: "", donor: "", periods: [], scopes: all, ...entry }));
-}
-
-export function cohort(rows, options) {
-  const attributes = unique(rows).filter((r) => (!options.city || valuesFor.city(r) === options.city)
-    && (!options.category || r.category === options.category) && (!options.donor || valuesFor.donor(r) === options.donor)
-    && (!options.periods.length || r.periods.some((p) => options.periods.includes(p))));
-  return { attributes, spatial: attributes.filter((r) => r.point && options.scopes.includes(r.scope)) };
-}
-
 export function alluvial(rows, dimensions) {
   const members = unique(rows);
   const layers = dimensions.map((kind) => chartGroups(members, kind).map(([value, records]) => ({ value, records })));

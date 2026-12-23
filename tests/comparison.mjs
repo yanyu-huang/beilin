@@ -1,22 +1,43 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pairPreset, cohort } from '../dist/src/research-model.js';
-import { cityChanges, changeChart, differenceNote } from '../dist/src/changes.js';
-import { comparison, multiples } from '../dist/src/spatial.js';
+import { regionComparison, regionRows } from '../dist/src/regions.js';
+import { multiples } from '../dist/src/spatial.js';
 
 const {records,meta} = JSON.parse(readFileSync(new URL('../dist/data/collection.json',import.meta.url)));
-const data = pairPreset("scope",meta.scopes).map(x=>cohort(records,x).spatial);
-const counts = cityChanges(...data,"count"), shares = cityChanges(...data,"share");
-assert.equal(counts[0].city,"洛阳市");
-assert.deepEqual([counts[0].x,counts[0].y,counts[0].diff],[2,43,41]);
-assert.equal(shares[0].city,"西安市");
-assert.equal(shares[0].diff.toFixed(1),"-31.9");
-assert.equal(cityChanges([],data[1],"share")[0].diff,null);
-assert.equal(cityChanges(data[0],[],"count")[0].diff,-46);
-assert.match(differenceNote(shares,true), /百分点/);
-assert.match(changeChart(shares,true,"西安市",59,152), /selected/);
-
-// Minimal element stubs to verify generated chart markup without a browser.
+const mapped=records.filter(r=>r.point);
+const list=[...new Set(mapped.map(r=>r.city))];
+const defaults={cities:['西安市','洛阳市'],regionField:'category',regionUnit:'share'};
+const render=(state=defaults,pool=mapped)=>regionComparison(pool,list,meta,state);
+assert.match(render(),/洛阳比西安高 75.9 个百分点/);
+assert.match(render(),/93.0%/);
+assert.match(render(),/70.0%/);
+assert.match(render({...defaults,regionUnit:'count'}),/西安比洛阳多 48 项/);
+assert.match(render(defaults,[]),/没有符合条件/);
+assert.match(render({...defaults,cities:['西安市','上海市']}),/不足 5 项/);
+assert.match(render(defaults,mapped.filter(r=>r.city==='西安市')),/洛阳市没有符合条件/);
+let cases=0;
+for (const first of list) for (const second of list) {
+  if(first===second) continue;
+  const cities=[first,second];
+  const groups=cities.map(city=>mapped.filter(r=>r.city===city));
+  for(const regionField of ['category','period','scope']) {
+    const rows=regionRows(groups,regionField,meta);
+    for(const [i,group] of groups.entries()) {
+      assert.deepEqual(rows.flatMap(row=>row.parts[i].map(r=>r.id)).sort(),group.map(r=>r.id).sort());
+    }
+    for(const regionUnit of ['share','count']) {
+      const html=render({cities,regionField,regionUnit});
+      assert.doesNotMatch(html,/NaN|undefined|Infinity|A 组|B 组|口径对照/);
+      const widths=[...html.matchAll(/style="width:([\d.]+)%"/g)].map(m=>Number(m[1]));
+      assert.equal(widths.length,rows.length*2);
+      assert(widths.every(w=>w>=0 && w<=100));
+      if(regionUnit==='share') for(let i=0;i<2;i++) {
+        assert(Math.abs(widths.filter((_,j)=>j%2===i).reduce((a,b)=>a+b,0)-100)<1e-8);
+      }
+      cases++;
+    }
+  }
+}
 function element(){
   const nodes = new Map();
   return { dataset:{},hasAttribute(){return false},isConnected:true,classList:{add(){}},setAttribute(){},addEventListener(){},
@@ -26,36 +47,7 @@ function element(){
     }};
 }
 globalThis.document={body:{prepend(){}},createElement:element,querySelector(){return null}};
-const options = {city:[],category:[],donor:[]},base={land:[],boundaries:[],rivers:[]};
-let cases=0;
-for(const pool of [records,[],...meta.periods.map(period=>records.filter(r=>r.periods.includes(period)))]) {
- for(const key of ['scope','category','era','case']){
-  const pair=pairPreset(key,meta.scopes);
-  for(const mode of ['share','count']){
-   const sides=pair.map(o=>cohort(pool,o));
-   const [a,b]=sides.map(o=>o.spatial);
-   const cities=cityChanges(a,b,mode);
-   assert.equal(cities.reduce((s,r)=>s+r.a.length,0),a.length);
-   assert.equal(cities.reduce((s,r)=>s+r.b.length,0),b.length);
-   if(mode==='share'&&a.length&&b.length) assert(Math.abs(cities.reduce((s,r)=>s+r.diff,0))<1e-8);
-   for(const sample of ['spatial','all']){
-    const el=element();
-    comparison(el,pool,base,meta,{pair,pairPreset:key,pairPlace:'',pairDisplay:mode,pairSample:sample},options,()=>{});
-    assert.doesNotMatch(el.innerHTML,/NaN|undefined|Infinity/);
-    const ns=sides.map(o=>sample==='all'?o.attributes.length:o.spatial.length);
-    assert(el.innerHTML.includes('文物类别构成</h2><p>有效样本 A '+ns[0]+' · B '+ns[1]));
-    for(const i of [0,1]){
-     const markup=el.querySelector('[data-compare-map="'+i+'"]').querySelector('.geo').querySelector('.markers').innerHTML;
-     const sum=[...markup.matchAll(/data-weight="([^"]+)"/g)].reduce((s,r)=>s+Number(r[1]),0);
-     const n=sides[i].spatial.length;
-     assert(Math.abs(sum-(mode==='share'&&n?100:n))<1e-8);
-    }
-    cases++;
-   }
-  }
- }
-}
 const el=element();
-multiples(el,records,base,{scope:meta.scopes,smallScale:'share'});
+multiples(el,records,{land:[],boundaries:[],rivers:[]},{scope:meta.scopes,smallScale:'share'});
 assert.match(el.innerHTML,/气泡面积表示组内入图占比/);
-console.log(cases,'comparison cases passed');
+console.log(cases,'city comparisons passed');

@@ -5,7 +5,7 @@ const field = (name, value) => `<div><dt>${escape(name)}</dt><dd>${escape(value 
 const fields = (raw, names) => `<dl class="detail-fields">${names.map((name) => field(name, raw[name])).join("")}</dl>`;
 const urls = (value, label) => (value || "").split(" | ").map((url) => link(url, label)).join(" ");
 
-export function recordDetails(record, data, mapped, membership = null) {
+export function recordDetails(record, data, mapped) {
   const { people, images, events, evidence, sources } = data;
   const raw = { ...data.raw, ...data.updates };
   const orderedEvents = [...events].sort((a, b) => Number(a["公元起年"] || Infinity) - Number(b["公元起年"] || Infinity));
@@ -34,7 +34,7 @@ export function recordDetails(record, data, mapped, membership = null) {
       ${head("原址与定位")}
       ${fields(raw, ["原立地", "墓主葬地", "出土地", "旧藏地", "选定原址", "原址采用口径", "定位状态", "定位地名", "坐标点含义", "定位方法"])}
       ${record.point ? `<dl class="detail-fields">${field("WGS84 经度、纬度", record.point.join("，"))}
-        ${field("代表点至碑林", `${record.km.toFixed(1)} km · ${record.region}`)}${membership ? field("对照地图",membership.join("、") || "两组均未入图") : field("原址分布图", mapped ? "已入图" : "当前筛选或口径未纳入")}</dl>` : ""}
+        ${field("代表点至碑林", `${record.km.toFixed(1)} km · ${record.region}`)}${field("原址分布图", mapped ? "已入图" : "当前筛选或口径未纳入")}</dl>` : ""}
       ${raw["定位说明"] ? `<p class="callout">${escape(raw["定位说明"])}</p>` : ""}
       ${raw["选址依据"] ? `<p>${escape(raw["选址依据"])}</p>` : ""}
       <div class="detail-links">${sourceCoordinates}</div>

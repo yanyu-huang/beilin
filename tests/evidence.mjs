@@ -1,7 +1,5 @@
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
-import {addedEvidence} from "../dist/src/coverage.js";
-import {cityChanges} from "../dist/src/changes.js";
 import {matrix} from "../dist/src/matrix.js";
 import {recordDetails} from "../dist/src/details.js";
 
@@ -10,22 +8,17 @@ const {records,meta} = data("collection");
 const details = data("details");
 const all = records.filter(r=>r.point);
 const strict = all.filter(r=>r.scope===meta.scopes[0]);
-const changes = cityChanges(strict,all,"count");
 const ids = html=>[...html.matchAll(/data-act="inspect" data-value="([^"]+)"/g)].map(m=>m[1].split(","));
-for (const row of changes) {
-  const added = row.b.filter(r=>!row.a.includes(r));
-  const note = addedEvidence(changes,row.city,meta.scopes);
-  assert.deepEqual((ids(note)[0]||[]).sort(),added.map(r=>r.id).sort());
-  if(!added.length) continue;
-  const ref = note.match(/data-act="detail" data-value="([^"]+)"/)[1];
-  const sample = added.find(r=>r.id===ref);
-  assert(sample);
-  assert.match(recordDetails(sample,details[ref],true),/字段级来源证据/);
+for (const city of new Set(all.map(r => r.city))) {
+  const sample = all.find(r => r.city === city);
+  const html = recordDetails(sample, details[sample.id], true);
+  assert.match(html, /字段级来源证据/);
+  assert.match(html, /已入图/);
 }
-const note=addedEvidence(changes,"洛阳市",meta.scopes);
-assert.deepEqual(ids(note).map(v=>v.length),[41,25,16,40,1]);
-assert.match(note,/杨乾墓志/);
-assert.match(note,/城市级代表点/);
+const yang = all.find(r => r.name === "杨乾墓志");
+assert.equal(yang.city, "洛阳市");
+assert.equal(yang.scope, "出土地代用");
+assert.match(recordDetails(yang, details[yang.id], true), /1929年洛阳出土/);
 for(const rows of [all,strict]){
   for(const heatKind of ["period","category","scope"]){
     for(const heatValue of ["count","row","col"]){

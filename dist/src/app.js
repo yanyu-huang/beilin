@@ -4,8 +4,8 @@ import { attr, btn, empty, escape, head, icon } from "./ui.js";
 import { makeMap, placeDetails } from "./map.js";
 import { analysis, catalogue, categoryNames, cityPanel, eventCard, overview, quality, timeline } from "./views.js";
 import { preview, recordDetails } from "./details.js";
-import { choices, comparison, focusPair, mapModeLegend, mapToolbar, multiples, pairMapFor } from "./spatial.js";
-import { pairPreset, cohort } from "./research-model.js";
+import { choices, mapModeLegend, mapToolbar, multiples } from "./spatial.js";
+import { regionComparison } from "./regions.js";
 import { flowTabs, flowView, relationCamera } from "./flows.js";
 import { creationChart, undatedPoints } from "./temporal.js";
 import { checkPage, evidenceCards, factsFor } from "./evidence.js";
@@ -15,13 +15,13 @@ const app = document.querySelector("#app");
 const nav = document.querySelector("#navigation");
 const detail = document.querySelector("#detail");
 const tabs = [
-  ["map", "原址分布", "map"], ["compare", "口径对照", "layers"], ["periods", "朝代比较", "chart"],
+  ["map", "原址分布", "map"], ["compare", "地域比较", "layers"], ["periods", "朝代比较", "chart"],
   ["events", "收藏流转", "clock"], ["catalogue", "资料库", "archive"]
 ];
 const libraryTabs = { catalogue: "文物清单", analysis: "年代与形制", quality: "数据质量", audit: "史料核查" };
 const headings = {
   map: ["西安碑林的石刻从哪里来？", "原立地指最初立碑之处。出土地、墓主葬地和旧藏地可补充来源线索。"],
-  compare: ["选址依据如何改变城市分布？", "对照两组记录，点城市看差异，点数字查证据。"],
+  compare: ["不同城市的石刻有何不同？", "选两座城市，比较石刻类别、历史时期和地点依据。"],
   periods: ["不同朝代的石刻集中在哪里？", "按刻立或归属时期分组。各朝代时长和资料覆盖不同，数量不能直接代表年均产量。"],
   analysis: ["形制与地域", "联查石刻的年代、来源和形制，比较不同类别的高宽比与碑面面积。"],
   events: ["收藏流转", "查阅发现、出土、捐藏和迁移的事件记录及其史料。"],
@@ -45,6 +45,7 @@ async function start() {
     base = basemap;
     state = createState();
     index = new Map(records.map((r) => [r.id, r]));
+    const regions = counts(records.filter(r => r.point && r.city), r => r.city).map(([name]) => name);
     options = {
       period: meta.periods.filter((period) => records.some((r) => r.periods.includes(period))),
       dynasty: [...new Set(records.map((r) => r.dynasty))].sort((a, b) => a.localeCompare(b, "zh-CN")),
@@ -52,7 +53,8 @@ async function start() {
       precision: ["城市级", "场所级", "未定位"],
       teacher: ["老师重点名单", "其余研究对象"],
       donor: [...new Set(records.map((r) => filterValue(r, "donor")))],
-      city: [...counts(records.filter((r) => r.city), (r) => r.city).map(([city]) => city), "城市未核定"],
+      regions,
+      city: [...regions, "城市未核定"],
     };
     app.innerHTML = `
       <section class="page-top">
@@ -83,7 +85,7 @@ async function start() {
 
 function createState() {
   return { ...initialState(meta.scopes), periodView: "matrix", extraOpen: {}, mapMode: "scale", smallScale: "count",
-    pairPreset: "scope", pair: pairPreset("scope", meta.scopes), pairDisplay: "count", pairSample: "spatial", filtersOpen: false, pairPlace: "",
+    cities: ["西安市", "洛阳市"], regionField: "category", regionUnit: "share", filtersOpen: false,
     flowMode: "affiliation", flowColor: "scope", flowAccession: "", alluvial: ["city", "scope", "category", "donor"],
     creationGroup: "category", timeWindow: "full", timeBrush: null, timeRecords: [],
     heatKind: "period", heatValue: "count", heatSort: "period", auditStatus: "", auditKind: "" };
@@ -96,7 +98,7 @@ function sidebar() {
     </select></label>`;
   return `<div class="filter-heading"><h2>${icon("filter")} 文物筛选</h2>${btn("清空", "clear-attributes", "", "reset")}</div>
     <section class="filter-section">
-    ${["period", "dynasty", "category", "city", "precision", "teacher", "donor"].map(select).join("")}
+    ${["period", "dynasty", "category", "city", "precision", "teacher", "donor"].filter(key => state.tab !== "compare" || key !== "city").map(select).join("")}
     </section>`;
 }
 
@@ -109,7 +111,13 @@ document.addEventListener("toggle", ({target})=>{
 
 function render(restoreSelector = "") {
   const serial = ++renderSerial;
-  subset = derive(records, state);
+  // Keep the map selection intact when visiting the two-city view.
+  const filters = { ...state.filters };
+  if (state.tab === "compare") {
+    delete filters.city;
+    delete filters.coord;
+  }
+  subset = derive(records, { ...state, filters });
   const { filtered, mapped } = subset;
   const total = records.length;
   const researchCities = new Set(mapped.map((r) => r.city)).size;
@@ -126,7 +134,7 @@ function render(restoreSelector = "") {
   metrics.hidden = state.tab !== "map";
   metrics.innerHTML = state.tab === "map" ? coverage(filtered, mapped, total) : "";
   document.querySelector(".search-wrap").hidden = state.tab === "quality";
-  const tokens = Object.entries(state.filters).map(([key, value]) => {
+  const tokens = Object.entries(filters).map(([key, value]) => {
     const display = key === "coord" ? records.find((r) => r.coord === value)?.place : value;
     return btn(`${labels[key]} · ${display} ×`, "remove-filter", key, "chip");
   });
@@ -135,7 +143,7 @@ function render(restoreSelector = "") {
   for (const [key, label] of [["eventType", "事件"], ["eventFrom", "事件起年"], ["eventTo", "事件止年"]]) {
     if (state.tab === "events" && state[key] !== "") tokens.push(btn(`${label} · ${state[key]} ×`, "remove-event", key, "chip"));
   }
-  const showScope = ["map","periods","analysis","catalogue"].includes(state.tab) ||
+  const showScope = ["map","compare","periods","analysis","catalogue"].includes(state.tab) ||
     (state.tab==="events" && ["affiliation","donation"].includes(state.flowMode));
   const chips = document.querySelector("#chips");
   const scopeSelection = state.scope.length===meta.scopes.length ? "all" :
@@ -149,7 +157,7 @@ function render(restoreSelector = "") {
     </details></div>` : ""}
     ${!scopeSelection && showScope ? `<span>${escape(state.scope.join("、") || "未选择地点依据")}</span>` : ""}
     ${tokens.join("")}
-    ${state.tab==="map" || state.tab==="catalogue" ? "" : `<span class="muted">筛选 ${filtered.length} 项</span>`}
+    ${["map","compare","catalogue"].includes(state.tab) ? "" : `<span class="muted">筛选 ${filtered.length} 项</span>`}
     ${tokens.length ? btn("重置全部","reset","","text-action") : ""}`;
   const toggle = document.querySelector(".mobile-filters");
   toggle.hidden = state.tab==="quality";
@@ -181,7 +189,7 @@ function render(restoreSelector = "") {
     ${fold("overview","样本分布与定位覆盖", overview(filtered, mapped, meta, state, records))}`;
     mapper.mount(content.querySelector("#geo-map"), base, mapped, state.filters.coord, reference, { mode: state.mapMode });
   } else if (state.tab === "compare") {
-    comparison(content, filtered, base, meta, state, options, (key) => selectPairPlace(key));
+    content.innerHTML = regionComparison(mapped, options.regions, meta, state);
   } else if (state.tab === "periods") {
     content.innerHTML = `<div class="section-tools period-switch">${choices({matrix:"热力矩阵",maps:"并排地图"},"period-view",state.periodView)}</div>
       <div class="period-body">${state.periodView==="matrix" ? matrix(mapped,meta,state) : ""}</div>`;
@@ -232,6 +240,10 @@ function selectPoint(key) {
 }
 
 function navigate(tab) {
+  if (tab === "compare" && state.tab !== tab) {
+    const city = state.filters.city || records.find(r => r.coord && r.coord === state.filters.coord)?.city;
+    if (options.regions.includes(city) && !state.cities.includes(city)) state.cities[0] = city;
+  }
   state.tab = tab;
   state.extraOpen.scope=false;
   state.page = 0;
@@ -263,9 +275,7 @@ async function openRecord(id) {
     detailsRequest ??= load("details").catch((error) => { detailsRequest = null; throw error; });
     const details = await detailsRequest;
     if (!detail.open || activeDetail !== id) return;
-    const membership = state.tab === "compare" ? state.pair.flatMap((side,i) =>
-      cohort(subset.filtered,side).spatial.some(item=>item.id===id) ? [i ? "B 组" : "A 组"] : []) : null;
-    detail.innerHTML = recordDetails(r, details[id], subset.mapped.some((row) => row.id === id), membership);
+    detail.innerHTML = recordDetails(r, details[id], subset.mapped.some((row) => row.id === id));
     const facts = factsFor(meta.factChecks, id);
     if (facts.length) detail.querySelector(".drawer-actions").insertAdjacentHTML("beforeend", '<a href="#record-facts">独立核查</a>');
     detail.querySelector(".drawer-scroll").insertAdjacentHTML("beforeend", facts.length
@@ -312,19 +322,6 @@ function activateCase(value) {
   navigate(state.tab);
 }
 
-function selectPairPlace(key) {
-  state.pairPlace = key === state.pairPlace ? "" : key;
-  const target = state.pairPlace;
-  const coordinate = target && (records.find(r => r.coord === target || (r.city === target && r.precision === "城市级"))
-    || records.find(r => r.city === target && r.point))?.point;
-  focusPair(coordinate);
-  render();
-  if (target) {
-    const note = document.querySelector(".added-note");
-    (note || document.querySelector("#pair-maps > .paired-maps"))?.scrollIntoView({block: "nearest"});
-  }
-}
-
 function showEvidence(title, html) {
   if (!detail.open) modalReturn = document.activeElement;
   activeDetail = null;
@@ -348,7 +345,6 @@ function inspect(matches, title = "样本文物与证据") {
 document.addEventListener("research-inspect", (event) => inspect(event.detail));
 
 function cameraFor(node) {
-  if (node.closest("[data-compare-map]")) return pairMapFor(node);
   return node.closest("#relation-map") ? relationCamera() : mapper;
 }
 
@@ -397,26 +393,8 @@ const acts = {
     state.filtersOpen = !state.filtersOpen;
     render(".mobile-filters");
   },
-  "see-changes"() {
-    const chart = document.querySelector("#city-changes");
-    chart.focus({ preventScroll: true });
-    chart.scrollIntoView({block:"start"});
-  },
-  "pair-sample"(key) { state.pairSample = key; render(`[data-act="pair-sample"][data-value="${key}"]`); },
-  "pair-display"(key,node) {
-    state.pairDisplay = key;
-    const parent = "#pair-maps";
-    render(`${parent} [data-act="pair-display"][data-value="${key}"]`);
-  },
-  "pair-preset"(key) {
-    focusPair(null);
-    state.extraOpen.config=false;
-    state.pairPreset = key;
-    state.pair = pairPreset(key, meta.scopes);
-    state.pairPlace = "";
-    render();
-  },
-  "pair-city": selectPairPlace,
+  "region-field"(key) { state.regionField = key; render(`[data-act="region-field"][data-value="${key}"]`); },
+  "region-unit"(key) { state.regionUnit = key; render(`[data-act="region-unit"][data-value="${key}"]`); },
   "flow-mode"(key) { state.flowMode = key; render(); },
   "heat-kind"(key) { state.heatKind = key; render(); },
   "heat-value"(key) { state.heatValue = key; render(); },
@@ -497,19 +475,8 @@ document.addEventListener("change", (event) => {
     else if (viz === "timePin") {
       if (target.value && !state.timeRecords.includes(target.value)) state.timeRecords = [...state.timeRecords.slice(-7), target.value];
     } else if (viz === "alluvial") state.alluvial[Number(side)] = target.value;
-    else if (side !== "") {
-      state.extraOpen.config=true;
-      const group = state.pair[Number(side)];
-      if (viz === "pairScope") group.scopes = { all: meta.scopes, strict: [meta.scopes[0]], none: [] }[target.value];
-      else if (viz === "pairPeriod") {
-        group.periods = target.checked ? [...group.periods, target.value] : group.periods.filter((p) => p !== target.value);
-      } else group[viz] = target.value;
-      state.pairPreset = "";
-      if (state.pairPlace) focusPair(null);
-      state.pairPlace = "";
-    }
-    render();
-    if (viz === "pairPeriod") document.querySelectorAll(".period-control")[Number(side)]?.setAttribute("open", "");
+    else if (viz === "region") state.cities[Number(side)] = target.value;
+    render(viz === "region" ? `[data-viz="region"][data-side="${side}"]` : "");
     return;
   }
   if (scope) {

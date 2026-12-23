@@ -28,4 +28,4 @@ git push -u origin main
 
 工作流只发布 `dist/`。推送到 `main` 时，如果改动了 `dist/` 下的文件或 `.github/workflows/pages.yml`，GitHub Actions 会自动部署。只改说明文档或测试不会触发部署。需要重新发布时仍可使用 **Run workflow**。 [GitHub Pages 官方配置说明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
-发布后打开网站，确认默认地图能加载，双图对照可以切换，搜索「李挺墓志」能打开详情。若网址暂时返回 404，先检查 Pages 的来源设置和最新工作流状态。
+发布后打开网站，确认默认地图能加载，地域比较可以切换城市和统计方式，搜索「李挺墓志」能打开详情。若网址暂时返回 404，先检查 Pages 的来源设置和最新工作流状态。
