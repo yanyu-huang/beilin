@@ -43,9 +43,7 @@ export function cityPanel(mapped, active, mode) {
     </dl>${btn("查看地点构成 ↓", "place-overview", "", "quiet")}</div>` : "";
   return `<section class="panel city-panel">${head("城市排行", `当前入图 · ${mapped.length} 项 · ${cities.length} 市`)}
     <div class="city-scroll">${barChart}</div>
-    ${mode === "era" && mapped.length ? `<div class="city-focus"><h3>当前入图类别</h3>
-      <div class="composition">${chartGroups(mapped, "category").map(([key, rows]) => `<span>${escape(shortCategory(key))} <b>${rows.length}</b></span>`).join("")}</div></div>` : ""}
-    ${focus}<div class="city-note">${icon("pin")} <span>点选城市可聚焦地图并筛选文物。城市汇总含辖区内的场所级代表点。</span></div>
+    ${focus}<div class="city-note">${icon("pin")} <span>点选城市可聚焦地图并筛选文物。再次点击可取消。</span></div>
   </section>`;
 }
 
@@ -151,20 +149,6 @@ function boxplot(rows, cats, key, unit) {
   </svg>`;
 }
 
-function crossTable(rows, meta, byCategory) {
-  if (!rows.length) return empty();
-  const cities = counts(rows, (r) => r.city).map(([city]) => city);
-  const groups = byCategory ? categoryNames(rows) : meta.periods.filter((p) => rows.some((r) => r.periods.includes(p)));
-  return `<div class="table-wrap matrix"><table><thead><tr><th>${byCategory ? "类别" : "时期"}</th>
-    ${cities.map((city) => `<th>${escape(city.replace(/市$/, ""))}</th>`).join("")}</tr></thead><tbody>
-    ${groups.map((g) => `<tr><th>${escape(shortCategory(g))}</th>${cities.map((city) => {
-      const n = rows.filter((r) => r.city === city && (byCategory ? r.category === g : r.periods.includes(g))).length;
-      return n ? `<td><button class="matrix-cell" style="--intensity:${Math.min(.52, .1 + n / 70)}"
-        data-act="cross" data-value="${attr(JSON.stringify([city, byCategory ? "category" : "period", g]))}"
-        aria-label="${attr(city + " " + g + " " + n + " 项")}">${n}</button></td>` : "<td>—</td>";
-    }).join("")}</tr>`).join("")}</tbody></table></div>`;
-}
-
 export function analysis(filtered, mapped, meta, records, state) {
   const withSize = filtered.filter((r) => r.ratio !== null);
   const dated = filtered.filter((r) => r.years[0] !== null);
@@ -206,8 +190,6 @@ export function analysis(filtered, mapped, meta, records, state) {
       ${boxplot(withSize, cats, "area", "m²")}
       <p class="panel-note">面积按外接矩形近似，套组尺寸可能来自构件。</p>
     </section>
-    <section class="panel span-all">${head("历史时期 × 城市", `当前入图 · ${mapped.length} 项 · 点击单元格交叉筛选`)}${crossTable(mapped, meta, false)}</section>
-    <section class="panel span-all">${head("文物类别 × 城市", `当前入图 · ${mapped.length} 项 · 点击单元格交叉筛选`)}${crossTable(mapped, meta, true)}</section>
   </div>`;
 }
 
@@ -292,27 +274,27 @@ export function quality(records, meta, state) {
     ["仅采购清单", (r) => r.sourceTypes.join() === "采购清单"],
     ["仅一级名录", (r) => r.sourceTypes.join() === "一级名录"],
   ];
-  return `<section class="panel quality-intro">${head("定位覆盖与资料偏差", `全馆研究总体 · ${total} 项`)}
+  return `<section class="panel quality-intro">${head("定位覆盖与资料偏差", `研究样本 · ${total} 项`)}
     <div class="quality-stats">${tallies.map(([label, n]) => `<div><b>${n}</b><span>${label} · ${pct(n, total)}</span></div>`).join("")}</div>
     <p class="panel-note">定位样本随资料丰富度而变化。重点名单、官网和采购清单的定位覆盖不同，地图只代表已有坐标和当前原址口径下的记录。</p>
     <div class="inline-actions">${btn("查阅未定位文物", "list-mode", "unlocated", "accent-button")}
-      ${btn("查阅当前未入图文物", "list-mode", "out", "quiet")}</div>
+      ${btn("查阅已定位未选用文物", "list-mode", "out", "quiet")}</div>
   </section>
   <div class="dashboard-grid">
-    <section class="panel">${head("重点名单与数据来源", "全馆研究总体 · 分母为各组研究对象")}
+    <section class="panel">${head("重点名单与数据来源", "研究样本 · 分母为各组研究对象")}
       <div class="table-wrap"><table><thead><tr><th>对象分组</th><th>定位 / 总数</th><th>覆盖</th><th>比例</th></tr></thead><tbody>
       ${coverageRow("老师重点名单", records.filter((r) => r.teacher))}${coverageRow("其余研究对象", records.filter((r) => !r.teacher))}
       ${sources.map(([title, fn]) => coverageRow(title, records.filter(fn))).join("")}</tbody></table></div>
     </section>
-    <section class="panel">${head("各类别的定位覆盖", "全馆研究总体 · 分母为各类别研究对象")}
+    <section class="panel">${head("各类别的定位覆盖", "研究样本 · 分母为各类别研究对象")}
       <div class="table-wrap"><table><thead><tr><th>类别</th><th>定位 / 总数</th><th>覆盖</th><th>比例</th></tr></thead><tbody>
       ${categoryNames(records).map((cat) => coverageRow(shortCategory(cat), records.filter((r) => r.category === cat))).join("")}</tbody></table></div>
     </section>
-    <section class="panel">${head("核心字段非空率", `全馆研究总体 · n = ${total}`)}
+    <section class="panel">${head("核心字段非空率", `研究样本 · n = ${total}`)}
       ${bars(meta.core.map((key, index) => [key, records.filter((r) => r.core[index]).length]),
       { scopeMax: total, format: (n) => `${n} · ${pct(n, total)}`, tone: "teal" })}
       <p class="panel-note">朝代未详 ${records.filter((r) => r.dynasty === "朝代未详").length} 项。五字段非空数描述资料覆盖。</p></section>
-    <section class="panel">${head("每项文物具备的核心字段数", `全馆研究总体 · n = ${total}`)}
+    <section class="panel">${head("每项文物具备的核心字段数", `研究样本 · n = ${total}`)}
       ${bars(Array.from({ length: 6 }, (_, i) => [`${i} 个字段非空`, records.filter((r) => r.coreCount === i).length]), { tone: "gold" })}
     </section>
     <section class="panel">${head("定位精度分布", "已定位子集 · 城市和场所均为代表点")}
@@ -322,10 +304,10 @@ export function quality(records, meta, state) {
   </div>`;
 }
 
-const modes = [["all", "属性筛选结果"], ["map", "当前入图"], ["unlocated", "未定位"], ["out", "当前未入图"]];
+const modes = [["all", "属性筛选结果"], ["map", "当前入图"], ["unlocated", "未定位"], ["out", "已定位未选用"]];
 export function catalogue(filtered, mapped, state) {
   const mapIds = new Set(mapped.map((r) => r.id));
-  const sets = { all: filtered, map: mapped, unlocated: filtered.filter((r) => !r.point), out: filtered.filter((r) => !mapIds.has(r.id)) };
+  const sets = { all: filtered, map: mapped, unlocated: filtered.filter((r) => !r.point), out: filtered.filter((r) => r.point && !mapIds.has(r.id)) };
   const rows = sets[state.list];
   const pageSize = 20;
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));

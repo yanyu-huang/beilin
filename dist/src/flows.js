@@ -17,7 +17,7 @@ export function relationCamera() { return relationMap; }
 
 export function flowTabs(state) {
   return `<section class="panel flow-nav"><div class="section-tools">${choices(modes, "flow-mode", state.flowMode)}
-    ${btn("于右任 · 1938–1939 年捐藏", "case", "donation", "quiet")}</div></section>`;
+</div></section>`;
 }
 
 function attribution(rows, state, museum, asTopic = false) {
@@ -75,7 +75,6 @@ function attribution(rows, state, museum, asTopic = false) {
       <div class="section-tools">${selectControl("连线着色与分组", "flowColor", Object.entries(dimensionNames)
         .filter(([k]) => ["scope", "category", "period", "donor", "accession"].includes(k)), state.flowColor, "", "")}
         ${local.length ? inspect(`同城归属 ${local.length} 项`, local) : ""}
-        ${btn("使用全部原址口径", "scope", "all", "quiet")}
         ${selectControl("迁入年代筛选", "flowAccession", ["1900 年前", "1900–1939", "1940 年及以后", "迁入年代未详"], state.flowAccession, "", "所有年代")}</div>
       <div id="relation-map"></div>
       ${rows.length ? legend(series.map((item) => [item, shortCategory(item)]), state.flowColor) : empty("没有符合所选口径的坐标。")}

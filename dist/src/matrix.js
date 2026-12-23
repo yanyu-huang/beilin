@@ -9,6 +9,10 @@ export function matrix(rows, meta, state) {
   const row = kind === "period" ? "period" : "category";
   const cols = column === "scope" ? meta.scopes : chartGroups(rows, column).map(([value]) => value);
   const groups = chartGroups(rows, row);
+  if (row === "period") {
+    const present = new Set(groups.map(([name])=>name));
+    for(const name of meta.periods) if(!present.has(name)) groups.push([name,[]]);
+  }
   const order = [...meta.periods, "跨时期复合"];
   if (state.heatSort === "period") {
     groups.sort(([a], [b]) => row === "period" ? order.indexOf(a) - order.indexOf(b) : a.localeCompare(b, "zh-CN"));
@@ -20,9 +24,9 @@ export function matrix(rows, meta, state) {
   const maximum = format === "count" ? Math.max(1, ...cells.flatMap(([, , sets]) => sets.map((list) => list.length))) : 1;
   const axes = { period: "时期 × 城市", category: "类别 × 城市", scope: "类别 × 原址口径" };
   const modes = { count: "数量", row: "行内占比", col: "列内占比" };
-  const explanation = { count: "每格为去重项数；最大格定义颜色上限", row: "按行总数归一，回答该类别／时期在各列如何分布",
+  const explanation = { count: "颜色越深，项数越多", row: "按行总数归一，回答该类别／时期在各列如何分布",
     col: "按列总数归一，回答该城市／口径包含哪些类别／时期" };
-  return `<section class="panel research-matrix">${head("交互式热力矩阵", `当前入图 ${rows.length} 项 · ${explanation[format]}`)}
+  return `<section class="panel research-matrix">${head("来源分布", `当前入图 ${rows.length} 项 · ${explanation[format]}`)}
     <div class="section-tools">${choices(axes, "heat-kind", kind)}${choices(modes, "heat-value", format)}
     ${selectControl("排序", "heatSort", [["count", "按样本数"], ["period", "历史或名称顺序"]], state.heatSort, "", "")}</div>
     ${rows.length ? `<div class="table-wrap matrix"><table><thead><tr><th>类别／时期</th>
@@ -38,7 +42,7 @@ export function matrix(rows, meta, state) {
               data-act="inspect" data-value="${members.map((r) => r.id).join(",")}" title="${attr(tooltip)}">${display}</button></td>`
               : `<td class="zero-cell" title="${attr(tooltip)}">${format === "count" ? "0" : denominator ? "0%" : "—"}</td>`;
         }).join("")}</tr>`).join("")}</tbody></table></div>
-      <div class="heat-key"><span>0</span><i></i><span>${format === "count" ? maximum + " 项" : "100%"}</span><span>复合朝代单列，点击色格查看对应文物。</span></div>`
+      <div class="heat-key"><span>0</span><i></i><span>${format === "count" ? maximum + " 项" : "100%"}</span><span>复合时期单列。空行表示本次没有入图记录。点色格查证。</span></div>`
       : empty("当前筛选没有可入图样本。")}</section>`;
 }
 

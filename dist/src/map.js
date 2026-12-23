@@ -5,7 +5,7 @@ import { chartGroups, colour } from "./research-model.js";
 const WIDTH = 860;
 const HEIGHT = 480;
 export const scenes = {
-  sources: { lon: 113.4, lat: 34.7, scale: 31 },
+  sources: { lon: 113.6, lat: 34.7, scale: 42 },
   national: { lon: 104.3, lat: 36.1, scale: 12.1 },
   region: { lon: 109.35, lat: 34.55, scale: 155 },
   xian: { lon: 108.93, lat: 34.25, scale: 1680 },
@@ -136,8 +136,8 @@ export function makeMap(onSelect, onCamera = () => {}, initial = "sources") {
     }).filter(({ x, y }) => x > -30 && x < WIDTH + 30 && y > -30 && y < HEIGHT + 30);
     const bubbles = projected.map(({ key, rows, x, y, weight, radius }) => {
       const r = rows[0];
-      return `<g role="button" tabindex="0" aria-label="${attr(r.place)}，${rows.length} 项"
-        aria-pressed="${key === selected}" class="bubble ${r.precision === "城市级" ? "city-point" : "site-point"}"
+      return `<g role="button" tabindex="0" aria-label="${attr(r.place)}，${rows.length} 项${settings.denominator ? "，" + weight.toFixed(1) + "%" : ""}"
+        aria-pressed="${key === selected || r.city === selected}" class="bubble ${r.precision === "城市级" ? "city-point" : "site-point"}"
         data-point="${attr(key)}" data-weight="${weight}" data-radius="${radius}" transform="translate(${px(x)},${px(y)})">
         <title>${escape(r.place)} · ${r.precision} · ${rows.length} 项${settings.denominator ? ` · ${weight.toFixed(1)}%` : ""}${["category", "scope"].includes(settings.mode) ? " · " + chartGroups(rows, settings.mode).map(([key, group]) => escape(key) + " " + group.length).join(" / ") : ""}</title>
         <circle class="halo" r="${px(radius + 4)}"></circle>
@@ -149,10 +149,11 @@ export function makeMap(onSelect, onCamera = () => {}, initial = "sources") {
     for (const { rows, x, y, radius, key } of projected) {
       const r = rows[0];
       const isSite = r.precision !== "城市级";
-      if (isSite && key !== selected && scale < 260) continue;
-      const label = isSite ? r.place.replace(/（.+?）/, "") : shortCity(r.city);
-      const size = settings.compact ? 26 : 13;
-      const w = label.length * size + 4;
+      if (isSite && key !== selected && r.city !== selected && scale < 260) continue;
+      const name = isSite ? r.place.replace(/（.+?）/, "") : shortCity(r.city);
+      const label = settings.compact ? name : name + " " + (settings.denominator ? (rows.length * 100 / settings.denominator).toFixed(1) + "%" : rows.length);
+      const size = settings.compact ? 26 : host.clientWidth < 430 ? 20 : host.hasAttribute("data-compare-map") ? 17 : 13;
+      const w = Array.from(label).reduce((n, ch) => n + (ch.charCodeAt(0) < 128 ? 0.58 : 1) * size, 4);
       const placements = [
         [x + radius + 6, y + 4], [x - w - radius - 4, y + 4], [x - w / 2, y - radius - 7],
         [x - w / 2, y + radius + 15], [x + radius + 6, y + 22], [x - w - radius - 4, y - 14],
@@ -221,10 +222,10 @@ export function makeMap(onSelect, onCamera = () => {}, initial = "sources") {
   };
 }
 
-export function mapLegend() {
+export function mapLegend(share = false) {
   return `<div class="map-legend"><span><i class="ring"></i> 城市级代表点</span>
     <span><i class="solid"></i> 场所级代表点</span>
-    <span class="bubble-legend"><i></i><i></i><i></i> 气泡面积表示文物项数</span></div>`;
+    <span class="bubble-legend"><i></i><i></i><i></i> 气泡面积表示${share ? "组内入图占比" : "文物项数"}</span></div>`;
 }
 
 export function placeDetails(rows, filters) {
