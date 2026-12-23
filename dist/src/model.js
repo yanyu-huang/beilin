@@ -1,5 +1,5 @@
 export const initialState = (scopes) => ({
-  scope: [scopes[0]],
+  scope: [...scopes],
   tab: "map",
   filters: {},
   query: "",

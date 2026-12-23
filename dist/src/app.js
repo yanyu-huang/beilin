@@ -160,10 +160,13 @@ function render(restoreSelector = "") {
   document.querySelector("#filters").innerHTML = sidebar();
   const content = document.querySelector("#content");
   if (state.tab === "map") {
+    const originals = mapped.filter(r => r.scope === meta.scopes[0]).length;
+    const substitutes = mapped.length - originals;
+    const mapTitle = substitutes ? (originals ? `原立地 ${originals} 项 · 代用地点 ${substitutes} 项` : "代用地点分布") : "馆藏原址分布";
     const sites = mapped.filter(r => r.precision === "场所级").length;
 
     content.innerHTML = `<div class="map-layout">
-      <section class="panel map-panel">${head("馆藏原址分布", `城市级 ${mapped.length-sites} 项 · 场所级 ${sites} 项 · 同坐标合并为一点`, `<span class="live-dot">${researchCities} 市 · ${pointN} 个代表点</span>`)}
+      <section class="panel map-panel">${head(mapTitle, `城市级 ${mapped.length-sites} 项 · 场所级 ${sites} 项 · 同坐标合并为一点`, `<span class="live-dot">${researchCities} 市 · ${pointN} 个代表点</span>`)}
         ${mapToolbar(state, meta)}
         <div id="geo-map"></div>
         ${mapModeLegend(mapped, state.mapMode)}

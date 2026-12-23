@@ -3,6 +3,12 @@ import assert from 'node:assert/strict';
 import {coverage} from '../dist/src/coverage.js';
 import {derive,initialState} from '../dist/src/model.js';
 const {records,meta:{scopes}}=JSON.parse(readFileSync(new URL('../dist/data/collection.json', import.meta.url)));
+const initial = derive(records, initialState(scopes));
+assert.deepEqual(initial.mapped, records.filter(r => r.point));
+assert.deepEqual(scopes.map(s => initial.mapped.filter(r => r.scope === s).length), [59,45,36,12]);
+assert.equal(new Set(initial.mapped.map(r => r.city)).size,12);
+assert.equal(initial.mapped.filter(r => r.city === "洛阳市").length,43);
+assert.match(coverage(initial.filtered,initial.mapped), /当前入图 <b>152<\/b>/);
 let checks=0;
 for(const city of new Set(["","无结果",...records.map(r=>r.city)])){
  for(let mask=0;mask<16;mask++){
